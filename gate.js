@@ -1,4 +1,6 @@
 const UNLOCK_AT = Date.UTC(2026, 11, 24, 16, 0, 0);
+const params = new URLSearchParams(window.location.search);
+const previewMode = params.get("preview") === "1" || window.location.hash === "#preview";
 const gate = document.querySelector("#timeGate");
 const cardApp = document.querySelector("#cardApp");
 const countdown = document.querySelector("#gateCountdown");
@@ -12,6 +14,7 @@ const unit = {
 let clockOffset = 0;
 let clockReady = false;
 let launched = false;
+let timer = 0;
 
 function now() {
   return Date.now() + clockOffset;
@@ -81,9 +84,13 @@ async function syncClock() {
   }
 }
 
-const timer = window.setInterval(tick, 250);
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) tick();
-});
-tick();
-syncClock();
+if (previewMode) {
+  unlockCard();
+} else {
+  timer = window.setInterval(tick, 250);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) tick();
+  });
+  tick();
+  syncClock();
+}
