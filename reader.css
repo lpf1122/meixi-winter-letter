@@ -185,7 +185,9 @@
   z-index: 2;
   overflow: hidden;
   pointer-events: none;
-  transition: opacity 300ms ease;
+  transform: translate3d(var(--fx-x, 0px), var(--fx-y, 0px), 0);
+  transition: opacity 300ms ease, transform 120ms ease-out;
+  will-change: transform;
 }
 
 .fx-halo {
