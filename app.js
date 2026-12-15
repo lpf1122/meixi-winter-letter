@@ -13,6 +13,7 @@ const readerGreeting = $('#readerGreeting');
 const readerText = $('#readerText');
 const readerSignature = $('#readerSignature');
 const readerClose = $('#readerClose');
+const mobileAtmosphere = $('.mobile-atmosphere');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let scene;
 let music = { start() {} };
@@ -77,6 +78,18 @@ function closeReader(restoreFocus = true) {
   }
 }
 
+function setAtmosphereOffset(x, y) {
+  if (!mobileAtmosphere) return;
+  mobileAtmosphere.style.setProperty('--fx-x', `${x.toFixed(2)}px`);
+  mobileAtmosphere.style.setProperty('--fx-y', `${y.toFixed(2)}px`);
+}
+
+function resetAtmosphereWind() {
+  if (!mobileAtmosphere) return;
+  mobileAtmosphere.style.setProperty('--fx-x', '0px');
+  mobileAtmosphere.style.setProperty('--fx-y', '0px');
+}
+
 function flip() {
   if (button.disabled) return;
   if (readerOpen) closeReader(false);
@@ -96,6 +109,8 @@ function attachControls() {
   let lastT = 0;
   let vx = 0;
   let vy = 0;
+  let atmosphereX = 0;
+  let atmosphereY = 0;
 
   button.addEventListener('click', flip);
   readButton?.addEventListener('click', openReader);
@@ -129,6 +144,10 @@ function attachControls() {
     lastT = down.t0;
     vx = 0;
     vy = 0;
+    atmosphereX = 0;
+    atmosphereY = 0;
+    resetAtmosphereWind();
+    if (!open) scene?.setPointer(event.clientX, event.clientY, true, 0, 0);
     stage.setPointerCapture(event.pointerId);
   });
 
@@ -142,26 +161,37 @@ function attachControls() {
     lastX = event.clientX;
     lastY = event.clientY;
     lastT = now;
+    if (down) {
+      atmosphereX = Math.max(-24, Math.min(24, atmosphereX + dxStep * 0.11));
+      atmosphereY = Math.max(-16, Math.min(16, atmosphereY + dyStep * 0.09));
+    } else {
+      atmosphereX = Math.max(-24, Math.min(24, vx * 0.018));
+      atmosphereY = Math.max(-16, Math.min(16, vy * 0.014));
+    }
+    if (!readerOpen) setAtmosphereOffset(atmosphereX, atmosphereY);
 
     if (down) {
       down.moved = Math.max(down.moved, Math.hypot(event.clientX - down.x0, event.clientY - down.y0));
-      if (!reduced.matches && down.moved >= TAP_MOVE_PX) {
+      const reducedScale = reduced.matches ? 0.65 : 1;
+      if (down.moved >= TAP_MOVE_PX) {
         const dx = event.clientX - down.x0;
         const dy = event.clientY - down.y0;
         scene?.setOrbit(
-          down.baseX + dy * ORBIT_PER_PX.pitch,
-          down.baseY + dx * ORBIT_PER_PX.yaw,
+          down.baseX + dy * ORBIT_PER_PX.pitch * reducedScale,
+          down.baseY + dx * ORBIT_PER_PX.yaw * reducedScale,
           true,
         );
       }
-      if (!reduced.matches && !open) {
-        scene?.setPointer(event.clientX, event.clientY, true, vx, vy);
+      if (!open) {
+        const windScale = reduced.matches ? 0.45 : 1;
+        scene?.setPointer(event.clientX, event.clientY, true, vx * windScale, vy * windScale);
       }
       return;
     }
 
-    if (event.pointerType !== 'mouse' || reduced.matches || open) return;
-    scene?.setPointer(event.clientX, event.clientY, true, vx, vy);
+    if (event.pointerType !== 'mouse' || open) return;
+    const hoverScale = reduced.matches ? 0.35 : 1;
+    scene?.setPointer(event.clientX, event.clientY, true, vx * hoverScale, vy * hoverScale);
   });
 
   stage.addEventListener('pointerup', (event) => {
@@ -170,6 +200,9 @@ function attachControls() {
     const isTap = down.moved < TAP_MOVE_PX && heldMs < TAP_MAX_MS;
     const onWriting = down.onWriting;
     down = null;
+    atmosphereX = 0;
+    atmosphereY = 0;
+    resetAtmosphereWind();
     if (isTap) {
       if (onWriting) {
         if (open) openReader();
@@ -178,8 +211,9 @@ function attachControls() {
       // Match ChristmasCard3D.tsx: clicking the card toggles open/close directly.
       const onCard = scene?.hitCard ? scene.hitCard(event.clientX, event.clientY) : true;
       if (onCard) flip();
-    } else if (!reduced.matches) {
-      scene?.releaseOrbit(vx, vy);
+    } else {
+      const reducedScale = reduced.matches ? 0.65 : 1;
+      scene?.releaseOrbit(vx * reducedScale, vy * reducedScale);
     }
     if (event.pointerType !== 'mouse' || open) {
       scene?.setPointer(0, 0, false, 0, 0);
@@ -188,12 +222,20 @@ function attachControls() {
 
   stage.addEventListener('pointercancel', () => {
     down = null;
+    atmosphereX = 0;
+    atmosphereY = 0;
+    resetAtmosphereWind();
     scene?.releaseOrbit(0, 0);
     scene?.setPointer(0, 0, false, 0, 0);
   });
 
   stage.addEventListener('pointerleave', () => {
-    if (!down) scene?.setPointer(0, 0, false, 0, 0);
+    if (!down) {
+      atmosphereX = 0;
+      atmosphereY = 0;
+      resetAtmosphereWind();
+      scene?.setPointer(0, 0, false, 0, 0);
+    }
   });
 }
 
